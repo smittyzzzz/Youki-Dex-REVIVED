@@ -7,10 +7,6 @@ on:
     branches:
       - main
       - master
-  pull_request:
-    branches:
-      - main
-      - master
 
 permissions:
   contents: read
@@ -33,9 +29,22 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
-        working-directory: ./YoukiDex-Android-Desktop-3.5
+      - name: Find project and build APK
+        shell: bash
         run: |
+          GRADLEW=$(find . -type f -name gradlew -print -quit)
+
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: Could not find Gradle wrapper."
+            echo "Repository contents:"
+            ls -la
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$GRADLEW")
+          echo "Found project at: $PROJECT_DIR"
+
+          cd "$PROJECT_DIR"
           chmod +x ./gradlew
           ./gradlew --no-daemon clean :app:assembleDebug
 
@@ -43,5 +52,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: YoukiDex-community-build
-          path: YoukiDex-Android-Desktop-3.5/app/build/outputs/apk/debug/*.apk
+          path: "**/app/build/outputs/apk/debug/*.apk"
           if-no-files-found: error
