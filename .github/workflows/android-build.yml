@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java
@@ -29,28 +29,41 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Find project and build APK
+      - name: Extract Android project
+        run: |
+          unzip -q YoukiDex-3.5-Community-Release-Standard-Home-Assistant.zip -d source
+          echo "Extracted source:"
+          find source -maxdepth 3 -name gradlew
+
+      - name: Build APK
         shell: bash
         run: |
-          GRADLEW=$(find . -type f -name gradlew -print -quit)
+          GRADLEW=$(find source -type f -name gradlew -print -quit)
 
           if [ -z "$GRADLEW" ]; then
-            echo "ERROR: Could not find Gradle wrapper."
-            echo "Repository contents:"
-            ls -la
+            echo "Gradle wrapper not found!"
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$GRADLEW")
-          echo "Found project at: $PROJECT_DIR"
-
           cd "$PROJECT_DIR"
-          chmod +x ./gradlew
+
+          chmod +x gradlew
           ./gradlew --no-daemon clean :app:assembleDebug
+
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          APK=$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
+
+          if [ -z "$APK" ]; then
+            echo "APK was not generated!"
+            exit 1
+          fi
+
+          cp "$APK" "$GITHUB_WORKSPACE/output/YoukiDex-Community.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: YoukiDex-community-build
-          path: "**/app/build/outputs/apk/debug/*.apk"
+          name: YoukiDex-Community-APK
+          path: output/*.apk
           if-no-files-found: error
